@@ -1,0 +1,77 @@
+# Laravel
+/vendor/
+/node_modules/
+/.env
+/.env.backup
+/.env.production
+/.phpunit.cache/
+/storage/*.key
+/storage/logs/*
+!/storage/logs/.gitkeep
+/storage/app/*
+!/storage/app/.gitkeep
+/storage/framework/cache/*
+!/storage/framework/cache/.gitkeep
+/storage/framework/sessions/*
+!/storage/framework/sessions/.gitkeep
+/storage/framework/views/*
+!/storage/framework/views/.gitkeep
+/bootstrap/cache/*
+!/bootstrap/cache/.gitkeep
+.phpunit.result.cache
+Homestead.json
+Homestead.yaml
+npm-debug.log
+yarn-error.log
+
+# Backend
+/backend/vendor/
+/backend/node_modules/
+/backend/.env
+/backend/.env.backup
+/backend/storage/*.key
+/backend/storage/logs/*
+/backend/storage/app/*
+/backend/bootstrap/cache/*
+/backend/.phpunit.cache
+
+# Frontend
+/frontend/node_modules/
+/frontend/dist/
+/frontend/.DS_Store
+/frontend/npm-debug.log
+/frontend/yarn-error.log
+/frontend/.vite/
+/frontend/build/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.project
+.settings/
+*.sublime-*
+
+# OS
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Logs
+*.log
+logs/
+*.sqlite
+
+# Docker
+.docker/
+
+# Misc
+*.bak
+*.tmp
+*.cache
+*.lock
+composer.lock
+package-lock.json
+yarn.lock
