@@ -207,6 +207,34 @@ function AttachmentSection({ ticket }) {
     e.target.value = ''
   }
 
+  const handleDownload = async (attachment) => {
+    try {
+      const token = localStorage.getItem('token')
+      const response = await fetch(attachment.download_url, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Accept': attachment.mime_type || 'application/octet-stream',
+        },
+      })
+
+      if (!response.ok) {
+        throw new Error('Download failed')
+      }
+
+      const blob = await response.blob()
+      const url = window.URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = attachment.file_name
+      document.body.appendChild(a)
+      a.click()
+      window.URL.revokeObjectURL(url)
+      document.body.removeChild(a)
+    } catch (error) {
+      console.error('Download failed:', error)
+    }
+  }
+
   return (
     <div className="bg-white rounded-xl border border-gray-200">
       <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
@@ -236,13 +264,13 @@ function AttachmentSection({ ticket }) {
                   <p className="text-sm font-medium text-gray-800 truncate">{att.file_name}</p>
                   <p className="text-xs text-gray-400">{formatFileSize(att.file_size)} &middot; {att.mime_type}</p>
                 </div>
-                <a
-                  href={att.download_url}
+                <button
+                  onClick={() => handleDownload(att)}
                   className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
-                  download
+                  title="Download"
                 >
                   <Download className="w-4 h-4" />
-                </a>
+                </button>
               </div>
             ))}
           </div>
@@ -434,6 +462,62 @@ export default function TicketDetail() {
   const ticket = ticketData?.data
   const userRole = user?.role?.slug
 
+  const [pendingChanges, setPendingChanges] = useState({})
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false)
+  const [isSaving, setIsSaving] = useState(false)
+  const [saveSuccess, setSaveSuccess] = useState(false)
+
+  const statusSegmentStyles = {
+    OPEN: 'bg-blue-600 text-white shadow-sm',
+    ASSIGNED: 'bg-purple-600 text-white shadow-sm',
+    IN_PROGRESS: 'bg-yellow-500 text-white shadow-sm',
+    PENDING: 'bg-orange-500 text-white shadow-sm',
+    RESOLVED: 'bg-green-600 text-white shadow-sm',
+    CLOSED: 'bg-gray-600 text-white shadow-sm',
+  }
+
+  const prioritySegmentStyles = {
+    LOW: 'bg-gray-100 text-gray-700 border border-gray-200',
+    MEDIUM: 'bg-blue-100 text-blue-700 border border-blue-200',
+    HIGH: 'bg-orange-100 text-orange-700 border border-orange-200',
+    CRITICAL: 'bg-red-100 text-red-700 border border-red-200',
+  }
+
+  const handleSaveChanges = async () => {
+    if (Object.keys(pendingChanges).length === 0) return
+    setIsSaving(true)
+    setSaveSuccess(false)
+
+    try {
+      if (pendingChanges.status) {
+        await updateStatus.mutateAsync({ id: ticket.id, data: { status: pendingChanges.status } })
+      }
+      if (pendingChanges.assigned_to !== undefined) {
+        await assignTicket.mutateAsync({ id: ticket.id, data: { assigned_to: pendingChanges.assigned_to } })
+      }
+      if (pendingChanges.priority) {
+        await updatePriority.mutateAsync({ id: ticket.id, data: { priority: pendingChanges.priority } })
+      }
+      if (pendingChanges.response_due_at !== undefined || pendingChanges.resolution_due_at !== undefined) {
+        await updateDeadline.mutateAsync({
+          id: ticket.id,
+          data: {
+            ...(pendingChanges.response_due_at !== undefined && { response_due_at: pendingChanges.response_due_at }),
+            ...(pendingChanges.resolution_due_at !== undefined && { resolution_due_at: pendingChanges.resolution_due_at }),
+          }
+        })
+      }
+      setPendingChanges({})
+      setHasUnsavedChanges(false)
+      setSaveSuccess(true)
+      setTimeout(() => setSaveSuccess(false), 2000)
+    } catch (error) {
+      console.error('Failed to save changes:', error)
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-20">
@@ -555,156 +639,234 @@ export default function TicketDetail() {
           </div>
 
           {/* Quick Actions */}
-          {(canChangeStatus || canAssign || canChangePriority) && (
-            <div className="bg-white rounded-xl border border-gray-200 p-5">
-              <h3 className="font-semibold text-gray-800 mb-4">Quick Actions</h3>
+          {ticket.status === 'CLOSED' ? (
+            <div className="bg-gray-50 rounded-xl border border-gray-200 p-5">
+              <div className="flex items-center gap-2 text-gray-500">
+                <AlertCircle className="w-4 h-4" />
+                <span className="text-sm font-medium">This ticket is closed</span>
+              </div>
+            </div>
+          ) : (canChangeStatus || canAssign || canChangePriority || canChangeDeadline) && (
+            <div className="bg-white rounded-xl border border-gray-200 overflow-hidden flex flex-col max-h-[calc(100vh-220px)]">
+              <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 flex-shrink-0">
+                <h3 className="font-semibold text-gray-800">Quick Actions</h3>
+                {hasUnsavedChanges && (
+                  <span className="text-xs text-amber-600 flex items-center gap-1">
+                    <AlertCircle className="w-3 h-3" />
+                    Unsaved changes
+                  </span>
+                )}
+              </div>
 
-              {canChangeStatus && (
-                <div className="mb-4">
-                  <label className="label mb-2 block">Status</label>
-                  <div className="flex flex-wrap gap-2">
-                    {STATUSES.map((s) => (
-                      <button
-                        key={s}
-                        onClick={() => updateStatus.mutate({ id: ticket.id, data: { status: s } })}
-                        disabled={ticket.status === s || updateStatus.isPending}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
-                          ticket.status === s
-                            ? 'bg-blue-100 border-blue-200 text-blue-700 cursor-default'
-                            : 'bg-white border-gray-200 text-gray-600 hover:bg-gray-50 hover:border-gray-300'
-                        } ${updateStatus.isPending ? 'opacity-50 cursor-not-allowed' : ''}`}
-                      >
-                        {s.replace('_', ' ')}
-                      </button>
-                    ))}
-                  </div>
-                  {updateStatus.isError && (
-                    <p className="text-red-500 text-xs mt-1">{updateStatus.error?.response?.data?.message}</p>
+              <div className="flex-1 overflow-y-auto px-5 py-4 space-y-5 scrollbar-thin">
+                {/* Status & Assignment Row - Desktop */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                  {/* Status */}
+                  {canChangeStatus && (
+                    <div>
+                      <label className="block text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">
+                        Status {ticket.status === 'CLOSED' && <span className="text-red-500 ml-1">(Locked)</span>}
+                      </label>
+                      {ticket.status === 'CLOSED' ? (
+                        <div className="px-3 py-2 bg-gray-100 rounded-md text-xs text-gray-500">
+                          Closed tickets cannot be changed
+                        </div>
+                      ) : (
+                        <div className="flex flex-wrap gap-1.5">
+                          {STATUSES.map((s) => (
+                            <button
+                              key={s}
+                              onClick={() => {
+                                setPendingChanges(prev => ({ ...prev, status: s }))
+                                setHasUnsavedChanges(true)
+                              }}
+                              disabled={updateStatus.isPending || s === 'CLOSED'}
+                              className={`px-3 py-1.5 rounded-md text-xs font-medium transition-all ${
+                                pendingChanges.status === s || (ticket.status === s && !pendingChanges.status)
+                                  ? statusSegmentStyles[s]
+                                  : 'bg-gray-50 text-gray-500 hover:bg-gray-100'
+                              } ${updateStatus.isPending ? 'opacity-50 cursor-not-allowed' : ''} ${s === 'CLOSED' ? 'opacity-40 cursor-not-allowed' : ''}`}
+                            >
+                              {s.replace('_', ' ')}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Assignment */}
+                  {canAssign && (
+                    <div>
+                      <label className="block text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">Assignment</label>
+                      <div className="relative">
+                        <select
+                          value={pendingChanges.assigned_to ?? ticket.assigned_to ?? ''}
+                          onChange={(e) => {
+                            setPendingChanges(prev => ({ ...prev, assigned_to: e.target.value ? parseInt(e.target.value) : null }))
+                            setHasUnsavedChanges(true)
+                          }}
+                          className="w-full pl-3 pr-8 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm text-gray-700 appearance-none focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent cursor-pointer"
+                        >
+                          <option value="">Unassigned</option>
+                          {users
+                            .filter((u) => ['support', 'technician'].includes(u.role?.slug))
+                            .map((u) => (
+                              <option key={u.id} value={u.id}>{u.name}</option>
+                            ))
+                          }
+                        </select>
+                        <ChevronDown className="w-4 h-4 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      </div>
+                    </div>
                   )}
                 </div>
-              )}
 
-              {canAssign && (
-                <div className="mb-4">
-                  <label className="label mb-2 block">Assign To</label>
-                  <div className="flex flex-wrap gap-2">
-                    {users
-                      .filter((u) => ['support', 'technician'].includes(u.role?.slug))
-                      .map((u) => (
+                {/* Priority */}
+                {canChangePriority && (
+                  <div>
+                    <label className="block text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">Priority</label>
+                    <div className="flex flex-wrap gap-2">
+                      {PRIORITIES.map((p) => (
                         <button
-                          key={u.id}
-                          onClick={() => assignTicket.mutate({ id: ticket.id, data: { assigned_to: u.id } })}
-                          disabled={ticket.assigned_to === u.id || assignTicket.isPending}
-                          className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
-                            ticket.assigned_to === u.id
-                              ? 'bg-blue-100 border-blue-200 text-blue-700 cursor-default'
-                              : 'bg-white border-gray-200 text-gray-600 hover:bg-gray-50 hover:border-gray-300'
-                          } ${assignTicket.isPending ? 'opacity-50 cursor-not-allowed' : ''}`}
+                          key={p}
+                          onClick={() => {
+                            setPendingChanges(prev => ({ ...prev, priority: p }))
+                            setHasUnsavedChanges(true)
+                          }}
+                          disabled={updatePriority.isPending}
+                          className={`px-3 py-1.5 rounded-md text-xs font-medium transition-all ${
+                            pendingChanges.priority === p || (ticket.priority === p && !pendingChanges.priority)
+                              ? prioritySegmentStyles[p]
+                              : 'bg-gray-50 text-gray-500 hover:bg-gray-100'
+                          } ${updatePriority.isPending ? 'opacity-50 cursor-not-allowed' : ''}`}
                         >
-                          {u.name}
+                          {p}
                         </button>
                       ))}
+                    </div>
                   </div>
-                </div>
+                )}
+
+                {/* Deadlines */}
+                {canChangeDeadline && (
+                  <div className="pt-2 border-t border-gray-100">
+                    <label className="block text-xs font-medium text-gray-500 uppercase tracking-wide mb-3">Deadlines</label>
+                    <div className="space-y-3">
+                      <div>
+                        <label className="block text-xs text-gray-500 mb-1.5">Response Due</label>
+                        <div className="flex items-center gap-2">
+                          <div className="flex-1 relative">
+                            <input
+                              type="datetime-local"
+                              defaultValue={ticket.response_due_at ? new Date(ticket.response_due_at).toISOString().slice(0, 16) : ''}
+                              onChange={(e) => {
+                                const newValue = e.target.value ? new Date(e.target.value).toISOString() : null
+                                setPendingChanges(prev => ({ ...prev, response_due_at: newValue }))
+                                setHasUnsavedChanges(true)
+                              }}
+                              className="w-full pl-3 pr-8 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                            />
+                            <Calendar className="w-3.5 h-3.5 text-gray-400 absolute right-8 top-1/2 -translate-y-1/2 pointer-events-none" />
+                          </div>
+                          {pendingChanges.response_due_at !== undefined && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setPendingChanges(prev => {
+                                  const { response_due_at, ...rest } = prev
+                                  return rest
+                                })
+                                setHasUnsavedChanges(true)
+                              }}
+                              className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded transition-colors"
+                              title="Clear"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs text-gray-500 mb-1.5">Resolution Due</label>
+                        <div className="flex items-center gap-2">
+                          <div className="flex-1 relative">
+                            <input
+                              type="datetime-local"
+                              defaultValue={ticket.resolution_due_at ? new Date(ticket.resolution_due_at).toISOString().slice(0, 16) : ''}
+                              onChange={(e) => {
+                                const newValue = e.target.value ? new Date(e.target.value).toISOString() : null
+                                setPendingChanges(prev => ({ ...prev, resolution_due_at: newValue }))
+                                setHasUnsavedChanges(true)
+                              }}
+                              className="w-full pl-3 pr-8 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                            />
+                            <Calendar className="w-3.5 h-3.5 text-gray-400 absolute right-8 top-1/2 -translate-y-1/2 pointer-events-none" />
+                          </div>
+                          {pendingChanges.resolution_due_at !== undefined && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setPendingChanges(prev => {
+                                  const { resolution_due_at, ...rest } = prev
+                                  return rest
+                                })
+                                setHasUnsavedChanges(true)
+                              }}
+                              className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded transition-colors"
+                              title="Clear"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {updateStatus.isError && (
+                <p className="text-red-500 text-xs px-5 pb-3 flex-shrink-0">{updateStatus.error?.response?.data?.message}</p>
               )}
 
-              {canChangePriority && (
-                <div>
-                  <label className="label mb-2 block">Priority</label>
-                  <div className="flex flex-wrap gap-2">
-                    {PRIORITIES.map((p) => (
-                      <button
-                        key={p}
-                        onClick={() => updatePriority.mutate({ id: ticket.id, data: { priority: p } })}
-                        disabled={ticket.priority === p || updatePriority.isPending}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
-                          ticket.priority === p
-                            ? 'bg-blue-100 border-blue-200 text-blue-700 cursor-default'
-                            : 'bg-white border-gray-200 text-gray-600 hover:bg-gray-50 hover:border-gray-300'
-                        } ${updatePriority.isPending ? 'opacity-50 cursor-not-allowed' : ''}`}
-                      >
-                        {p}
-                      </button>
-                    ))}
-                  </div>
-                  {updatePriority.isError && (
-                    <p className="text-red-500 text-xs mt-1">{updatePriority.error?.response?.data?.message}</p>
-                  )}
-                </div>
-              )}
-
-              {canChangeDeadline && (
-                <div>
-                  <label className="label mb-2 block flex items-center gap-1">
-                    <Calendar className="w-3 h-3" />
-                    Response Deadline
-                  </label>
+              {/* Save Actions - Sticky Footer */}
+              {hasUnsavedChanges && (
+                <div className="flex items-center justify-between px-5 py-3 border-t border-gray-100 bg-gray-50 flex-shrink-0">
+                  <span className="text-xs text-gray-500">
+                    {Object.keys(pendingChanges).length} change{Object.keys(pendingChanges).length !== 1 ? 's' : ''} pending
+                  </span>
                   <div className="flex items-center gap-2">
-                    <input
-                      type="datetime-local"
-                      defaultValue={ticket.response_due_at ? new Date(ticket.response_due_at).toISOString().slice(0, 16) : ''}
-                      className="input-field text-sm flex-1"
-                      id={`response-deadline-${ticket.id}`}
-                    />
                     <button
                       onClick={() => {
-                        const input = document.getElementById(`response-deadline-${ticket.id}`)
-                        if (input) {
-                          const value = input.value
-                          if (value) {
-                            updateDeadline.mutate({
-                              id: ticket.id,
-                              data: { response_due_at: new Date(value).toISOString() }
-                            })
-                          }
-                        }
+                        setPendingChanges({})
+                        setHasUnsavedChanges(false)
                       }}
-                      disabled={updateDeadline.isPending}
-                      className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors disabled:opacity-50"
-                      title="Update"
+                      className="px-3 py-1.5 text-xs font-medium text-gray-600 hover:text-gray-800 hover:bg-gray-100 rounded-lg transition-colors"
                     >
-                      <Save className="w-4 h-4" />
+                      Cancel
                     </button>
-                  </div>
-                </div>
-              )}
-
-              {canChangeDeadline && (
-                <div className="mt-4">
-                  <label className="label mb-2 block flex items-center gap-1">
-                    <Calendar className="w-3 h-3" />
-                    Resolution Deadline
-                  </label>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="datetime-local"
-                      defaultValue={ticket.resolution_due_at ? new Date(ticket.resolution_due_at).toISOString().slice(0, 16) : ''}
-                      className="input-field text-sm flex-1"
-                      id={`resolution-deadline-${ticket.id}`}
-                    />
                     <button
-                      onClick={() => {
-                        const input = document.getElementById(`resolution-deadline-${ticket.id}`)
-                        if (input) {
-                          const value = input.value
-                          if (value) {
-                            updateDeadline.mutate({
-                              id: ticket.id,
-                              data: { resolution_due_at: new Date(value).toISOString() }
-                            })
-                          }
-                        }
-                      }}
-                      disabled={updateDeadline.isPending}
-                      className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors disabled:opacity-50"
-                      title="Update"
+                      onClick={handleSaveChanges}
+                      disabled={isSaving}
+                      className="px-4 py-1.5 bg-[#16324F] text-white text-xs font-medium rounded-lg hover:bg-[#0F2438] transition-colors disabled:opacity-50 flex items-center gap-1.5"
                     >
-                      <Save className="w-4 h-4" />
+                      {isSaving ? (
+                        <>
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          Saving...
+                        </>
+                      ) : saveSuccess ? (
+                        <>
+                          <CheckCircle className="w-3.5 h-3.5" />
+                          Saved
+                        </>
+                      ) : (
+                        'Save Changes'
+                      )}
                     </button>
                   </div>
-                  {updateDeadline.isError && (
-                    <p className="text-red-500 text-xs mt-1">{updateDeadline.error?.response?.data?.message}</p>
-                  )}
                 </div>
               )}
             </div>

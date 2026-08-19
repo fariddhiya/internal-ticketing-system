@@ -66,6 +66,12 @@ class TicketService
     {
         $oldStatus = $ticket->status;
 
+        if ($oldStatus === 'CLOSED') {
+            throw ValidationException::withMessages([
+                'status' => ['Closed tickets cannot be reopened.'],
+            ]);
+        }
+
         if (!in_array($newStatus, self::VALID_STATUS_TRANSITIONS[$oldStatus] ?? [])) {
             throw ValidationException::withMessages([
                 'status' => ["Cannot transition from {$oldStatus} to {$newStatus}."],
@@ -132,6 +138,11 @@ class TicketService
 
         if ($user->isEmployee()) {
             $query->where('requester_id', $user->id);
+        } elseif ($user->isTechnician()) {
+            $query->where(function (Builder $q) use ($user) {
+                $q->where('assigned_to', $user->id)
+                  ->orWhere('department_id', $user->department_id);
+            });
         }
 
         if (!empty($filters['search'])) {
@@ -144,11 +155,18 @@ class TicketService
         }
 
         if (!empty($filters['status'])) {
-            $query->where('status', $filters['status']);
+            $statuses = is_array($filters['status']) ? $filters['status'] : [$filters['status']];
+            $query->whereIn('status', $statuses);
         }
 
         if (!empty($filters['priority'])) {
-            $query->where('priority', $filters['priority']);
+            $priorities = is_array($filters['priority']) ? $filters['priority'] : [$filters['priority']];
+            $query->whereIn('priority', $priorities);
+        }
+
+        if (!empty($filters['type'])) {
+            $types = is_array($filters['type']) ? $filters['type'] : [$filters['type']];
+            $query->whereIn('type', $types);
         }
 
         if (!empty($filters['category_id'])) {

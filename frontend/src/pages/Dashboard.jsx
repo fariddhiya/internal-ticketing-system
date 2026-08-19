@@ -416,7 +416,7 @@ function LoadingSkeleton() {
 
 export default function Dashboard() {
   const { user } = useAuth()
-  const userRole = user?.role?.name?.toLowerCase() || 'user'
+  const userRole = user?.role?.slug || 'employee'
   const { data, isLoading, error } = useDashboard()
 
   if (isLoading) {

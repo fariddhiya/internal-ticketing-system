@@ -11,7 +11,7 @@ class DashboardResource extends JsonResource
     {
         $data = $this->resource;
 
-        if (isset($data['total']) && isset($data['my_open'])) {
+        if (isset($data['total']) && !isset($data['charts'])) {
             return [
                 'my_open' => $data['open'] ?? 0,
                 'my_pending' => $data['pending'] ?? 0,
@@ -31,16 +31,21 @@ class DashboardResource extends JsonResource
                 'closed_tickets' => $data['closed'] ?? 0,
                 'critical_tickets' => $data['critical'] ?? 0,
                 'overdue_tickets' => $data['overdue'] ?? 0,
-                'status_breakdown' => $data['charts']['by_status'] ?? [],
-                'priority_breakdown' => $data['charts']['by_priority'] ?? [],
-                'category_breakdown' => $data['charts']['by_category'] ?? [],
-                'department_breakdown' => $data['department_breakdown'] ?? [],
+                'status_breakdown' => $this->transformChartDataKeys($data['charts']['by_status'] ?? []),
+                'priority_breakdown' => $this->transformChartDataKeys($data['charts']['by_priority'] ?? []),
+                'category_breakdown' => $this->transformChartDataKeys($data['charts']['by_category'] ?? []),
+                'department_breakdown' => $this->transformChartDataKeys($data['department_breakdown'] ?? []),
                 'avg_resolution_time' => $data['avg_resolution_time_hours'] ?? null,
                 'sla_compliance' => $data['sla_compliance_percentage'] ?? null,
                 'recent_tickets' => $this->transformRecentTickets($data['recent_tickets'] ?? []),
             ];
         }
 
+        return $data;
+    }
+
+    private function transformChartDataKeys(array $data): array
+    {
         return $data;
     }
 

@@ -25,7 +25,7 @@ class DashboardController extends Controller
         try {
             $user = $request->user();
 
-            if ($user->isManager()) {
+            if ($user->isAdmin() || $user->isManager()) {
                 $data = $this->dashboardService->getManagerDashboard();
             } elseif ($user->isSupport() || $user->isTechnician()) {
                 $data = $this->dashboardService->getSupportDashboard();

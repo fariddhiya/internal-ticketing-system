@@ -44,6 +44,7 @@ class TicketController extends Controller
         parameters: [
             new Parameter(name: "search", description: "Search tickets", in: "query"),
             new Parameter(name: "status", description: "Filter by status", in: "query"),
+            new Parameter(name: "type", description: "Filter by type (INCIDENT or REQUEST)", in: "query"),
             new Parameter(name: "priority", description: "Filter by priority", in: "query"),
             new Parameter(name: "category_id", description: "Filter by category", in: "query"),
             new Parameter(name: "department_id", description: "Filter by department", in: "query"),
@@ -62,7 +63,7 @@ class TicketController extends Controller
             $this->authorize('viewAny', Ticket::class);
 
             $filters = $request->only([
-                'search', 'status', 'priority', 'category_id',
+                'search', 'status', 'type', 'priority', 'category_id',
                 'department_id', 'assigned_to', 'date_from', 'date_to', 'per_page',
             ]);
 

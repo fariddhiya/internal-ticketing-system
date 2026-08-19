@@ -25,8 +25,8 @@ export default function UserList() {
   const deleteUser = useDeleteUser()
   const { data: rolesData } = useRoles()
 
-  const users = data?.data || []
-  const meta = data?.meta || {}
+  const users = data?.data?.data || []
+  const meta = data?.data?.meta || {}
   const roles = rolesData?.data || []
 
   const handlePageChange = (newPage) => setPage(newPage)

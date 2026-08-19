@@ -20,9 +20,9 @@ import {
 } from 'lucide-react'
 
 const NAV_ITEMS = [
-  { label: 'Dashboard', icon: LayoutDashboard, to: '/', roles: ['admin', 'manager', 'support', 'user'] },
-  { label: 'Tickets', icon: Ticket, to: '/tickets', roles: ['admin', 'manager', 'support', 'user'] },
-  { label: 'Create Ticket', icon: PlusCircle, to: '/tickets/create', roles: ['admin', 'manager', 'support', 'user'] },
+  { label: 'Dashboard', icon: LayoutDashboard, to: '/', roles: ['admin', 'manager', 'support', 'technician', 'employee'] },
+  { label: 'Tickets', icon: Ticket, to: '/tickets', roles: ['admin', 'manager', 'support', 'technician', 'employee'] },
+  { label: 'Create Ticket', icon: PlusCircle, to: '/tickets/create', roles: ['admin', 'manager', 'support', 'employee'] },
   { label: 'Users', icon: Users, to: '/users', roles: ['admin', 'manager', 'support'] },
   { label: 'Categories', icon: Tag, to: '/categories', roles: ['admin'] },
   { label: 'Departments', icon: Building, to: '/departments', roles: ['admin'] },
@@ -58,7 +58,7 @@ export default function MainLayout() {
     soundEnabled: true,
   })
 
-  const userRole = user?.role?.name?.toLowerCase() || 'user'
+  const userRole = user?.role?.slug || 'employee'
 
   const filteredNav = NAV_ITEMS.filter((item) => item.roles.includes(userRole))
 

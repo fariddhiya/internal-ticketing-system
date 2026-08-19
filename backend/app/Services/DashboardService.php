@@ -4,6 +4,8 @@ namespace App\Services;
 
 use App\Models\Ticket;
 use App\Models\User;
+use App\Models\Category;
+use App\Models\Department;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -41,22 +43,31 @@ class DashboardService
             ->whereNotIn('status', ['RESOLVED', 'CLOSED'])
             ->count();
 
-        $overdue = Ticket::where('resolution_due_at', '<', now())
+        $overdue = Ticket::whereNotNull('resolution_due_at')
+            ->where('resolution_due_at', '<', now())
             ->whereNotIn('status', ['RESOLVED', 'CLOSED'])
             ->count();
 
         $ticketsByPriority = Ticket::select('priority', DB::raw('count(*) as count'))
             ->groupBy('priority')
-            ->pluck('count', 'priority');
+            ->pluck('count', 'priority')
+            ->toArray();
 
-        $ticketsByCategory = Ticket::select('category_id', DB::raw('count(*) as count'))
+        $ticketsByCategoryRaw = Ticket::select('category_id', DB::raw('count(*) as count'))
             ->groupBy('category_id')
-            ->with('category:id,name')
-            ->pluck('count', 'category_id');
+            ->get();
+
+        $categories = Category::whereIn('id', $ticketsByCategoryRaw->pluck('category_id'))->get()->pluck('name', 'id');
+        $ticketsByCategory = [];
+        foreach ($ticketsByCategoryRaw as $item) {
+            $categoryName = $categories[$item->category_id] ?? 'Unknown';
+            $ticketsByCategory[strtolower($categoryName)] = $item->count;
+        }
 
         $ticketsByStatus = Ticket::select('status', DB::raw('count(*) as count'))
             ->groupBy('status')
-            ->pluck('count', 'status');
+            ->pluck('count', 'status')
+            ->toArray();
 
         $recentTickets = Ticket::orderBy('created_at', 'desc')
             ->limit(10)
@@ -84,19 +95,29 @@ class DashboardService
     {
         $dashboard = $this->getSupportDashboard();
 
-        $departmentBreakdown = Ticket::select('department_id', DB::raw('count(*) as count'))
+        $departmentBreakdownRaw = Ticket::select('department_id', DB::raw('count(*) as count'))
             ->groupBy('department_id')
-            ->with('department:id,name')
-            ->pluck('count', 'department_id');
+            ->get();
 
-        $avgResolutionTime = Ticket::whereNotNull('resolved_at')
-            ->selectRaw('AVG(TIMESTAMPDIFF(HOUR, created_at, resolved_at)) as avg_hours')
-            ->value('avg_hours');
+        $departments = Department::whereIn('id', $departmentBreakdownRaw->pluck('department_id'))->get()->pluck('name', 'id');
+        $departmentBreakdown = [];
+        foreach ($departmentBreakdownRaw as $item) {
+            $deptName = $departments[$item->department_id] ?? 'Unknown';
+            $departmentBreakdown[strtolower($deptName)] = $item->count;
+        }
 
-        $totalResolved = Ticket::whereNotNull('resolved_at')->count();
-        $withinSla = Ticket::whereNotNull('resolved_at')
-            ->whereColumn('resolved_at', '<=', 'resolution_due_at')
-            ->count();
+        $resolvedTickets = Ticket::whereNotNull('resolved_at')
+            ->select('created_at', 'resolved_at', 'resolution_due_at')
+            ->get();
+
+        $avgResolutionTime = $resolvedTickets->avg(function ($ticket) {
+            return $ticket->created_at->diffInHours($ticket->resolved_at);
+        });
+
+        $totalResolved = $resolvedTickets->count();
+        $withinSla = $resolvedTickets->where(function ($ticket) {
+            return $ticket->resolved_at <= $ticket->resolution_due_at;
+        })->count();
 
         $slaCompliance = $totalResolved > 0
             ? round(($withinSla / $totalResolved) * 100, 2)

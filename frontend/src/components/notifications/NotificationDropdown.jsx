@@ -23,14 +23,13 @@ const ICON_MAP = {
 function NotificationItem({ notification, onNotificationClick, isNew }) {
   const Icon = ICON_MAP[notification.type] || Bell
   const isUnread = !notification.read_at
-  const hasTicket = !!notification.data?.ticket_id
 
   return (
     <button
       onClick={() => onNotificationClick(notification)}
-      className={`w-full text-left px-4 py-3.5 transition-all duration-200 border-b border-gray-100 last:border-b-0 group relative ${
-        hasTicket ? 'cursor-pointer hover:bg-blue-50/60' : 'cursor-default hover:bg-gray-50'
-      } ${isUnread ? 'bg-blue-50/40' : ''} ${isNew ? 'animate-slideDown' : ''}`}
+      className={`w-full text-left px-4 py-3.5 transition-all duration-200 border-b border-gray-100 last:border-b-0 group relative cursor-pointer hover:bg-blue-50/60 ${
+        isUnread ? 'bg-blue-50/40' : ''
+      } ${isNew ? 'animate-slideDown' : ''}`}
     >
       <div className="flex items-start gap-3">
         <div
