@@ -639,11 +639,11 @@ export default function TicketDetail() {
           </div>
 
           {/* Quick Actions */}
-          {ticket.status === 'CLOSED' ? (
+          {ticket.status === 'RESOLVED' || ticket.status === 'CLOSED' ? (
             <div className="bg-gray-50 rounded-xl border border-gray-200 p-5">
               <div className="flex items-center gap-2 text-gray-500">
                 <AlertCircle className="w-4 h-4" />
-                <span className="text-sm font-medium">This ticket is closed</span>
+                <span className="text-sm font-medium">This ticket is {ticket.status.toLowerCase()}</span>
               </div>
             </div>
           ) : (canChangeStatus || canAssign || canChangePriority || canChangeDeadline) && (
@@ -665,33 +665,27 @@ export default function TicketDetail() {
                   {canChangeStatus && (
                     <div>
                       <label className="block text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">
-                        Status {ticket.status === 'CLOSED' && <span className="text-red-500 ml-1">(Locked)</span>}
+                        Status
                       </label>
-                      {ticket.status === 'CLOSED' ? (
-                        <div className="px-3 py-2 bg-gray-100 rounded-md text-xs text-gray-500">
-                          Closed tickets cannot be changed
-                        </div>
-                      ) : (
-                        <div className="flex flex-wrap gap-1.5">
-                          {STATUSES.map((s) => (
-                            <button
-                              key={s}
-                              onClick={() => {
-                                setPendingChanges(prev => ({ ...prev, status: s }))
-                                setHasUnsavedChanges(true)
-                              }}
-                              disabled={updateStatus.isPending || s === 'CLOSED'}
-                              className={`px-3 py-1.5 rounded-md text-xs font-medium transition-all ${
-                                pendingChanges.status === s || (ticket.status === s && !pendingChanges.status)
-                                  ? statusSegmentStyles[s]
-                                  : 'bg-gray-50 text-gray-500 hover:bg-gray-100'
-                              } ${updateStatus.isPending ? 'opacity-50 cursor-not-allowed' : ''} ${s === 'CLOSED' ? 'opacity-40 cursor-not-allowed' : ''}`}
-                            >
-                              {s.replace('_', ' ')}
-                            </button>
-                          ))}
-                        </div>
-                      )}
+                      <div className="flex flex-wrap gap-1.5">
+                        {STATUSES.map((s) => (
+                          <button
+                            key={s}
+                            onClick={() => {
+                              setPendingChanges(prev => ({ ...prev, status: s }))
+                              setHasUnsavedChanges(true)
+                            }}
+                            disabled={updateStatus.isPending}
+                            className={`px-3 py-1.5 rounded-md text-xs font-medium transition-all ${
+                              pendingChanges.status === s || (ticket.status === s && !pendingChanges.status)
+                                ? statusSegmentStyles[s]
+                                : 'bg-gray-50 text-gray-500 hover:bg-gray-100'
+                            } ${updateStatus.isPending ? 'opacity-50 cursor-not-allowed' : ''}`}
+                          >
+                            {s.replace('_', ' ')}
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   )}
 

@@ -106,6 +106,84 @@ function BarChart({ data, maxVal }) {
   )
 }
 
+function CategoryChart({ data }) {
+  const sortedData = [...data].sort((a, b) => b.value - a.value)
+  const max = Math.max(...sortedData.map((d) => d.value), 1)
+  const maxValue = sortedData[0]?.value || 1
+
+  return (
+    <div className="space-y-1">
+      {sortedData.map((item) => {
+        const isHighest = item.value === maxValue && item.value > 0
+        const percentage = max > 0 ? (item.value / max) * 100 : 0
+
+        return (
+          <div key={item.label} className="group">
+            <div className="flex items-center gap-4 py-2">
+              <span
+                className="text-sm text-gray-600 w-40 flex-shrink-0 truncate capitalize"
+                title={item.label}
+              >
+                {item.label}
+              </span>
+              <div className="flex-1 relative">
+                <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
+                  <div
+                    className={`h-full rounded-full transition-all duration-700 ease-out ${isHighest ? 'bg-indigo-600' : 'bg-indigo-400'}`}
+                    style={{ width: `${percentage}%` }}
+                  />
+                </div>
+              </div>
+              <span className={`text-sm font-semibold w-8 text-right flex-shrink-0 ${isHighest ? 'text-indigo-700' : 'text-gray-600'}`}>
+                {item.value}
+              </span>
+            </div>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+function DepartmentChart({ data }) {
+  const sortedData = [...data].sort((a, b) => b.value - a.value)
+  const max = Math.max(...sortedData.map((d) => d.value), 1)
+  const maxValue = sortedData[0]?.value || 1
+
+  return (
+    <div className="space-y-1">
+      {sortedData.map((item) => {
+        const isHighest = item.value === maxValue && item.value > 0
+        const percentage = max > 0 ? (item.value / max) * 100 : 0
+
+        return (
+          <div key={item.label} className="group">
+            <div className="flex items-center gap-4 py-2">
+              <span
+                className="text-sm text-gray-600 w-40 flex-shrink-0 truncate capitalize"
+                title={item.label}
+              >
+                {item.label}
+              </span>
+              <div className="flex-1 relative">
+                <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
+                  <div
+                    className={`h-full rounded-full transition-all duration-700 ease-out ${isHighest ? 'bg-teal-600' : 'bg-teal-400'}`}
+                    style={{ width: `${percentage}%` }}
+                  />
+                </div>
+              </div>
+              <span className={`text-sm font-semibold w-8 text-right flex-shrink-0 ${isHighest ? 'text-teal-700' : 'text-gray-600'}`}>
+                {item.value}
+              </span>
+            </div>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 function RecentTicketsTable({ tickets }) {
   if (!tickets || tickets.length === 0) {
     return (
@@ -244,12 +322,21 @@ function SupportDashboard({ data }) {
       </div>
 
       {categoryData.length > 0 && (
-        <div className="bg-white rounded-xl border border-gray-200 p-5">
-          <h3 className="font-semibold text-gray-800 mb-4 flex items-center gap-2">
-            <FolderOpen className="w-4 h-4 text-gray-400" />
-            Tickets by Category
-          </h3>
-          <BarChart data={categoryData} />
+        <div className="bg-white rounded-2xl border border-gray-200 shadow-sm">
+          <div className="px-6 py-5 border-b border-gray-100">
+            <div className="flex items-center gap-3">
+              <div className="p-2 bg-indigo-50 rounded-lg">
+                <FolderOpen className="w-4 h-4 text-indigo-600" />
+              </div>
+              <div>
+                <h3 className="font-semibold text-gray-900">Tickets by Category</h3>
+                <p className="text-xs text-gray-500 mt-0.5">Distribution of active tickets</p>
+              </div>
+            </div>
+          </div>
+          <div className="px-6 py-5">
+            <CategoryChart data={categoryData} />
+          </div>
         </div>
       )}
 
@@ -309,42 +396,60 @@ function ManagerDashboard({ data }) {
         <StatCard icon={CalendarDays} label="Monthly Trend" value={data.monthly_trend ?? '—'} color="indigo" />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      {/* <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white rounded-xl border border-gray-200 p-5">
           <h3 className="font-semibold text-gray-800 mb-4 flex items-center gap-2">
             <BarChart3 className="w-4 h-4 text-gray-400" />
             Tickets by Status
           </h3>
           <BarChart data={statusData} />
-        </div>
+        </div> */}
 
-        <div className="bg-white rounded-xl border border-gray-200 p-5">
+        {/* <div className="bg-white rounded-xl border border-gray-200 p-5">
           <h3 className="font-semibold text-gray-800 mb-4 flex items-center gap-2">
             <BarChart3 className="w-4 h-4 text-gray-400" />
             Tickets by Priority
           </h3>
           <BarChart data={priorityData} />
         </div>
-      </div>
+      </div> */}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {categoryData.length > 0 && (
-          <div className="bg-white rounded-xl border border-gray-200 p-5">
-            <h3 className="font-semibold text-gray-800 mb-4 flex items-center gap-2">
-              <FolderOpen className="w-4 h-4 text-gray-400" />
-              Tickets by Category
-            </h3>
-            <BarChart data={categoryData} />
+          <div className="bg-white rounded-2xl border border-gray-200 shadow-sm">
+            <div className="px-6 py-5 border-b border-gray-100">
+              <div className="flex items-center gap-3">
+                <div className="p-2 bg-indigo-50 rounded-lg">
+                  <FolderOpen className="w-4 h-4 text-indigo-600" />
+                </div>
+                <div>
+                  <h3 className="font-semibold text-gray-900">Tickets by Category</h3>
+                  <p className="text-xs text-gray-500 mt-0.5">Distribution of active tickets</p>
+                </div>
+              </div>
+            </div>
+            <div className="px-6 py-5">
+              <CategoryChart data={categoryData} />
+            </div>
           </div>
         )}
 
         {departmentData.length > 0 && (
-          <div className="bg-white rounded-xl border border-gray-200 p-5">
-            <h3 className="font-semibold text-gray-800 mb-4 flex items-center gap-2">
-              <Users className="w-4 h-4 text-gray-400" />
-              Tickets by Department
-            </h3>
-            <BarChart data={departmentData} />
+          <div className="bg-white rounded-2xl border border-gray-200 shadow-sm">
+            <div className="px-6 py-5 border-b border-gray-100">
+              <div className="flex items-center gap-3">
+                <div className="p-2 bg-teal-50 rounded-lg">
+                  <Users className="w-4 h-4 text-teal-600" />
+                </div>
+                <div>
+                  <h3 className="font-semibold text-gray-900">Tickets by Department</h3>
+                  <p className="text-xs text-gray-500 mt-0.5">Distribution by department</p>
+                </div>
+              </div>
+            </div>
+            <div className="px-6 py-5">
+              <DepartmentChart data={departmentData} />
+            </div>
           </div>
         )}
       </div>
